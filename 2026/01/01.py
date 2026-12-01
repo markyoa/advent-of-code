@@ -3,7 +3,6 @@
 import sys
 
 if len(sys.argv) > 1:
-    # Read from file
     with open(sys.argv[1]) as f:
         data = f.read()
 else:
@@ -15,8 +14,11 @@ for n in numbers: counts[n] += 1
 
 counts = dict(sorted(counts.items(), key=lambda x: x[1], reverse=True))
 
-for k, v in list(counts.items())[:3]: print(k)
+result = 1
+for k in list(counts.keys())[:3]:
+    result *= k
 
+print(result)
 
 
 
