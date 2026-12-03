@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-import sys
+from utils import read_input
 
 def multiply_keys(keys):
     result = 1
@@ -9,11 +9,7 @@ def multiply_keys(keys):
     return result
 
 
-if len(sys.argv) > 1:
-    with open(sys.argv[1]) as f:
-        data = f.read()
-else:
-    data = sys.stdin.read()
+data = read_input()
 
 numbers = [int(x) for x in data.split()]
 counts = {n: 0 for n in numbers}
