@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
 
-import sys
+from utils import read_input
 
-if len(sys.argv) > 1:
-    with open(sys.argv[1]) as f:
-        data = f.read()
-else:
-    data = sys.stdin.read()
-
-
-data = data.strip()  
+data = read_input()
 
 def build_graph(colors, maxStep):
     graph = {}
