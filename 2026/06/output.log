@@ -1,1 +1,12 @@
-2026-12-06 12:40:09,365 INFO:__main__:Final middle vertex: {1552}
+2026-12-06 20:10:33,575 DEBUG:__main__:Calculating distances from corner 291
+2026-12-06 20:10:33,576 DEBUG:__main__:Calculating distances from corner 468
+2026-12-06 20:10:33,578 DEBUG:__main__:Calculating distances from corner 1650
+2026-12-06 20:10:33,579 DEBUG:__main__:Calculating distances from corner 629
+2026-12-06 20:10:33,582 INFO:__main__:Found middle vertex: 1552
+2026-12-06 20:10:33,594 INFO:__main__:Initial candidates for 2026: {(28, 53), (35, 60)}
+2026-12-06 20:10:33,655 DEBUG:__main__:Corner 291: remaining target candidates {(28, 53)}
+2026-12-06 20:10:33,656 DEBUG:__main__:Corner 468: remaining target candidates {(28, 53)}
+2026-12-06 20:10:33,656 DEBUG:__main__:Corner 1650: remaining target candidates {(28, 53)}
+2026-12-06 20:10:33,656 DEBUG:__main__:Corner 629: remaining target candidates {(28, 53)}
+2026-12-06 20:10:33,656 INFO:__main__:Final candidates for 2026: {(28, 53)}
+2026-12-06 20:10:33,656 INFO:__main__:Final result: {(28, 53)}

@@ -1,5 +1,7 @@
 
 from collections import deque
+from math import sqrt
+
 from utils import read_input, setup_logger
 
 
@@ -72,82 +74,163 @@ def bfs(vertices, start):
 
     return distances
 
-def find_middle_vertex(vertices, degree_vertices):
-    a = int(len(vertices) ** 0.5)
 
-    logger.debug("========== FIND MIDDLE VERTEX ==========")
-    logger.debug("Total vertices: %s", len(vertices))
-    logger.debug("Grid dimensions: %s x %s", a, a)
+def find_middle(vertices, degree_vertices):
+    a = int(sqrt(len(vertices)))
 
-    corners = degree_vertices[2]
+    middle_distance = a - 1
+    corners = degree_vertices.get(2, set())
 
-    logger.debug("Found corners: %s", corners)
-
-    # BFS from each corner
-    corner_distances = []
+    corner_distances = {}
 
     for corner in corners:
-        logger.debug("----------------------------------------")
-        logger.debug("Starting BFS from corner: %s", corner)
+        logger.debug("Calculating distances from corner %s", corner)
+        corner_distances[corner] = bfs(vertices, corner)
 
-        distances = bfs(vertices, corner)
+    for inner_vertex in degree_vertices.get(4, set()):
+        is_middle = True
 
-        logger.debug("BFS completed from corner: %s", corner)
-        logger.debug("Visited vertices: %s", len(distances))
-        logger.debug("Maximum distance: %s", max(distances.values()))
+        for corner in corners:
+            corner_distance = corner_distances[corner][inner_vertex]
 
-        corner_distances.append(distances)
+            if corner_distance != middle_distance:
+                is_middle = False
+                break
 
-        # Log distances for every vertex
-        for vertex, distance in sorted(distances.items()):
-            logger.debug(
-                "Corner %s -> vertex %s: distance %s",
-                corner,
-                vertex,
-                distance
-            )
+        if is_middle:
+            logger.info("Found middle vertex: %s", inner_vertex)
+            return inner_vertex
 
-    # Calculate maximum distance from any corner
-    logger.debug("========== CALCULATING ECCENTRICITIES ==========")
+    return None
 
-    eccentricities = {}
 
-    for vertex in vertices:
-        distances = [
-            corner_distance[vertex]
-            for corner_distance in corner_distances
-        ]
+def manhattan_distance(coordinates_a, coordinates_b):
+    return (
+        abs(coordinates_a[0] - coordinates_b[0])
+        + abs(coordinates_a[1] - coordinates_b[1])
+    )
 
-        eccentricity = max(distances)
-        eccentricities[vertex] = eccentricity
 
-        logger.debug(
-            "Vertex %s -> corner distances %s -> eccentricity %s",
-            vertex,
-            distances,
-            eccentricity
-        )
+def find_coordinate_candidates(coordinates, target_distances):
+    candidates = None
 
-    # Find minimum eccentricity
-    minimum_eccentricity = min(eccentricities.values())
+    for vertex, (x, y) in coordinates.items():
+        distance = target_distances[vertex]
 
-    logger.debug("========== FINDING CENTRE ==========")
-    logger.debug("Minimum eccentricity: %s", minimum_eccentricity)
+        current = {
+            (cx, cy)
+            for cx in range(x - distance, x + distance + 1)
+            for cy in range(y - distance, y + distance + 1)
+            if manhattan_distance((x, y), (cx, cy)) == distance
+        }
 
-    middle_vertices = {
-        vertex
-        for vertex, eccentricity in eccentricities.items()
-        if eccentricity == minimum_eccentricity
+        if candidates is None:
+            candidates = current
+        else:
+            candidates &= current
+
+    return candidates or set()
+
+
+
+def validate_target_candidates(
+    vertices,
+    known_coordinates,
+    degree_vertices,
+    target
+):
+    # Calculate initial target candidates.
+    target_distances = {
+        vertex: bfs(vertices, vertex)[target]
+        for vertex in known_coordinates
     }
 
-    logger.debug("Middle vertices: %s", middle_vertices)
-    logger.debug("========================================")
+    candidates = find_coordinate_candidates(
+        known_coordinates,
+        target_distances
+    )
 
-    return middle_vertices
+    logger.info(
+        "Initial candidates for %s: %s",
+        target,
+        candidates
+    )
+
+    # Use only the four corners.
+    corners = degree_vertices.get(2, set())
+
+    # Calculate graph distances from target to corners.
+    target_graph_distances = bfs(vertices, target)
+
+    # Calculate graph distances from corners to known vertices.
+    corner_distances = {
+        corner: bfs(vertices, corner)
+        for corner in corners
+    }
+
+    # Generate possible coordinates for each corner.
+    corner_candidates = {}
+
+    for corner in corners:
+        distances = {
+            known: corner_distances[corner][known]
+            for known in known_coordinates
+        }
+
+        corner_candidates[corner] = find_coordinate_candidates(
+            known_coordinates,
+            distances
+        )
+
+    # Filter target candidates using corner distances.
+    for corner in corners:
+        graph_distance = target_graph_distances[corner]
+
+        candidates = {
+            candidate
+            for candidate in candidates
+            if any(
+                manhattan_distance(candidate, corner_position)
+                == graph_distance
+                for corner_position in corner_candidates[corner]
+            )
+        }
+
+        logger.debug(
+            "Corner %s: remaining target candidates %s",
+            corner,
+            candidates
+        )
+
+    logger.info(
+        "Final candidates for %s: %s",
+        target,
+        candidates
+    )
+
+    return candidates
+
+
+# Known physical coordinates.
+known_coordinates = {
+    1: (47, 30),
+    2: (29, 59),
+    3: (56, 35)
+}
 
 data = read_input()
+
 vertices, degree_vertices = parse_adjacency(data)
 
-middle = find_middle_vertex(vertices, degree_vertices)
+middle = find_middle(vertices, degree_vertices)
 
-logger.info("Final middle vertex: %s", middle)
+target = 2026
+
+candidates = validate_target_candidates(
+    vertices,
+    known_coordinates,
+    degree_vertices,
+    target
+)
+
+logger.info("Final result: %s", candidates)
