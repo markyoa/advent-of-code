@@ -1,6 +1,8 @@
 import re
 from enum import Enum
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Optional, Tuple, Set, List
+from collections import deque
 from dataclasses import dataclass
 
 from utils import read_input, setup_logger
@@ -21,7 +23,20 @@ class Instruction:
     operation: InstructionType
     x: Optional[int] = None
     y: Optional[int] = None
-    refs: tuple[str, ...] = ()
+    refs: Tuple[str, ...] = ()
+
+
+@dataclass(eq=False)
+class Vertex:
+    cap: str
+    x: Optional[int] = None
+    y: Optional[int] = None
+    defines: Set["Vertex"] = field(default_factory=set)
+    instructions: List[Instruction] = field(default_factory=list)
+
+    @property
+    def defined(self):
+        return self.x is not None and self.y is not None
 
 
 def parse_instruction(instructionStr):
@@ -46,81 +61,101 @@ def parse_instruction(instructionStr):
 
     raise ValueError(f"Unknown instruction: {instructionStr}")
 
-# dict cap: list [location_instructions]
-def parse_location_instructions(data):
-    location_instructions = {}
+
+def parse_instructions(data):
+    vertices = {}
 
     for line in data.splitlines():
-        cap, instructionStr = line.split(" is ")
-        instruction = parse_instruction(instructionStr)
+        cap, instruction_str = line.split(" is ", 1)
+        instruction = parse_instruction(instruction_str)
 
-        location_instructions.setdefault(cap, []).append(instruction)
+        if cap not in vertices:
+            vertices[cap] = Vertex(cap=cap)
 
-    logger.debug(location_instructions)
+        vertex = vertices[cap]
+        vertex.instructions.append(instruction)
 
-    return location_instructions #, dependents
+        if instruction.operation == InstructionType.AT:
+            vertex.x = instruction.x
+            vertex.y = instruction.y
+
+        # Register reverse references
+        for ref in instruction.refs:
+            if ref not in vertices:
+                vertices[ref] = Vertex(cap=ref)
+
+            vertices[ref].defines.add(vertex)
+
+    return vertices
+
+def calculate_instruction(instruction, vertices):
+    if instruction.operation == InstructionType.FROM:
+        ref_vertex = vertices[instruction.refs[0]]
+
+        return (
+            ref_vertex.x + instruction.x,
+            ref_vertex.y + instruction.y
+        )
+
+    elif instruction.operation == InstructionType.BETWEEN:
+        ref_0 = vertices[instruction.refs[0]]
+        ref_1 = vertices[instruction.refs[1]]
+
+        return (
+            (ref_0.x + ref_1.x) // 2,
+            (ref_0.y + ref_1.y) // 2
+        )
 
 
-def dfs(location_instructions, known, cap, visiting=None):
-    if visiting is None:
-        visiting = set()
-
-    if cap in known:
-        logger.debug(f"{cap}: known {known[cap]}")
-        return known[cap]
-
-    if cap not in location_instructions:
-        logger.debug(f"{cap}: undefined")
-        return None
-
-    if cap in visiting:
-        logger.debug(f"{cap}: cycle")
-        return None
-
-    at_instruction = next(
-        (i for i in location_instructions[cap] if i.operation == InstructionType.AT),
-        None,
+def bfs(vertices):
+    queue = deque(
+        vertex for vertex in vertices.values()
+        if vertex.defined
     )
 
-    if at_instruction is not None:
-        known[cap] = (at_instruction.x, at_instruction.y)
-        logger.debug(f"{cap}: at {known[cap]}")
-        return known[cap]
+    visited = {
+        vertex.cap for vertex in queue
+    }
 
-    visiting.add(cap)
+    logger.debug(queue)
 
-    for instruction in location_instructions[cap]:
-        logger.debug(f"{cap}: try '{instruction.instructionString}'")
-        ref_coordinates = [dfs(location_instructions, known, ref, visiting) for ref in instruction.refs]
+    while queue:
+        vertex = queue.popleft()
 
-        if None in ref_coordinates:
-            logger.debug(f"{cap}: failed '{instruction.instructionString}'")
-            continue
+        logger.debug(f"BFS Vertex {vertex}")
+        for dependent in vertex.defines:
 
-        if instruction.operation == InstructionType.FROM:
-            rx, ry = ref_coordinates[0]
-            coordinates = (rx + instruction.x, ry + instruction.y)
-        else:
-            (x1, y1), (x2, y2) = ref_coordinates
-            coordinates = ((x1 + x2) // 2, (y1 + y2) // 2)
+            if dependent.cap in visited:
+                continue
 
-        visiting.discard(cap)
-        known[cap] = coordinates
-        logger.debug(f"{cap}: resolved {coordinates}")
-        return coordinates
+            if not all(
+                ref in visited
+                for instruction in dependent.instructions
+                for ref in instruction.refs
+            ):
+                continue
 
-    visiting.discard(cap)
-    logger.debug(f"{cap}: unresolvable")
-    return None
+            results = []
 
+            for instruction in dependent.instructions:
+                result = calculate_instruction(instruction, vertices)
+
+                if result is None:
+                    break
+
+                results.append(result)
+
+            else:
+                # All instructions were evaluated.
+                # Check that they agree on the location.
+                if all(result == results[0] for result in results):
+                    dependent.x, dependent.y = results[0]
+
+                    visited.add(dependent.cap)
+                    queue.append(dependent)
 
 data = read_input()
+vertices = parse_instructions(data)
+bfs(vertices)
 
-
-locaton_instructions = parse_location_instructions(data)
-known = {}
-shovel = dfs(locaton_instructions, known, "SHOVEL")
-logger.info(shovel)
-
-x = dfs(locaton_instructions, known, "X")
-logger.info(x)
+logger.info(vertices["SHOVEL"])

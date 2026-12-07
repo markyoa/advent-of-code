@@ -1,2 +1,1 @@
-2026-12-07 16:11:33,199 INFO:__main__:(11063, 10112)
-2026-12-07 16:11:33,199 INFO:__main__:None
+2026-12-07 22:11:11,187 INFO:__main__:Vertex(cap='SHOVEL', x=11063, y=10112, defines=set(), instructions=[Instruction(instructionString='between NMVNPK and B', operation=<InstructionType.BETWEEN: 'between (\\w+) and (\\w+)'>, x=None, y=None, refs=('NMVNPK', 'B'))])
